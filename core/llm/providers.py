@@ -4940,12 +4940,19 @@ class ClaudeCodeLLMProvider(LLMProvider):
         # converts into a `--system-prompt-file` flag).
         call_timeout = self._effective_timeout_s(kwargs.pop("timeout_s", None))
 
+        # `claude -p --json-schema` validates the schema strictly, so the
+        # simple {"field": {...}} format must be normalised to real JSON
+        # Schema (as the other providers do) and typed as an object.
+        cli_schema = _normalize_schema(schema)
+        if "type" not in cli_schema:
+            cli_schema = {"type": "object", **cli_schema}
+
         cc_config = CCDispatchConfig(
             claude_bin=self._claude_bin,
             tools="",                                # see generate() comment
             budget_usd=self._budget_usd,
             timeout_s=call_timeout,  # type: ignore[arg-type]
-            json_schema=schema,
+            json_schema=cli_schema,
             capture_json_envelope=False,
             stream_json=True,
             system_prompt=system_prompt,
